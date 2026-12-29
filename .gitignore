@@ -1,0 +1,26 @@
+# Specify filepatterns you want git to ignore.
+
+# Downloaded by build-mac.command (about 1 GB)
+/openFrameworks/
+
+# Build output
+/obj/
+/build.log
+/bin/*
+!/bin/data/
+
+# Your own settings and imported clips
+/bin/data/*
+!/bin/data/fonts/
+!/bin/data/ilda/
+/bin/data/ilda/*
+!/bin/data/ilda/README.txt
+
+# Xcode, if you ever open it there
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+DerivedData/
+
+# macOS and Python leftovers
+.DS_Store
+__pycache__/

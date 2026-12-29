@@ -1,0 +1,9 @@
+LaserDeck is a derivative work of ofxLaser (c) 2013-2025 Seb Lee-Delisle and is
+distributed under the same terms: ofxLaser License (Non-Commercial Share-Alike).
+Full text: https://github.com/sebleedelisle/ofxLaser/blob/main/LICENSE
+
+Non-commercial use only. Any use for payment, including paid shows, needs a
+separate commercial licence from Seb Lee-Delisle: https://seblee.me
+
+Also included: RtMidi (libs/rtmidi/LICENSE) and the Inter font
+(bin/data/fonts/Inter-LICENSE.txt). Built with openFrameworks (MIT).
