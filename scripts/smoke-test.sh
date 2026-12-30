@@ -11,6 +11,9 @@ for i in $(seq 90); do kill -0 $PID 2>/dev/null || break; sleep 1; done
 CODE=0; if kill -0 $PID 2>/dev/null; then kill -9 $PID; CODE=hung; else wait $PID || CODE=$?; fi
 grep '^STAT' "$T/out.txt" || true
 if [ "$CODE" = 0 ] && grep -q '^STAT' "$T/out.txt"; then echo "It starts, runs and quits"; exit 0; fi
+if grep -q 'NSGL: Failed to find a suitable pixel format' "$T/out.txt"; then      # GitHub's Apple Silicon machines
+  echo "::warning title=Launch test skipped::This machine has no OpenGL, so the app loaded but could not open its window"; exit 0
+fi
 L="exit $CODE: $(grep -v 'Adding another parameter' "$T/out.txt" | tail -15 | cut -c1-300)"; echo "$L"
 [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=Launch test::${L//$'\n'/%0A}"
 exit 1
