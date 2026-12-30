@@ -27,6 +27,9 @@ if [ ! -f openFrameworks/addons/ofxLaser/.done ]; then
   git fetch -q --depth 1 origin "$OFX"; git checkout -q FETCH_HEAD; git submodule update -q --init --recursive --depth 1
   touch .done; cd "$HERE"
 fi
+# ofxLaser ships two copies of libusb and openFrameworks links both. The second is Intel-only, so on Intel Macs
+# they clash ("duplicate symbol _libusb_..."). The first covers Intel and Apple Silicon, so only it is needed.
+rm -f openFrameworks/addons/ofxLaser/libs/libusb/lib/osx/usb-1.0.0-latest-superspeed.a
 # Newer macOS SDKs no longer include the old AGL framework, which openFrameworks still lists.
 if [ ! -d "$SDK/System/Library/Frameworks/AGL.framework" ]; then
   sed -i '' '/PLATFORM_FRAMEWORKS += AGL/d' openFrameworks/libs/openFrameworksCompiled/project/osx/config.osx.default.mk
@@ -34,10 +37,11 @@ fi
 
 echo "Compiling. The first time takes a while."
 : > build.log; ( while sleep 10; do printf '\r  %s files done' "$(grep -c '^Compiling' build.log || true)"; done ) & TICK=$!
-trap 'kill $TICK 2>/dev/null' EXIT
-make Release -j"$(sysctl -n hw.ncpu)" MAC_OS_SDK_ROOT="$SDK" > build.log 2>&1 || { grep -E "error|Undefined|ld:" build.log | head -20; false; }
+trap 'kill $TICK 2>/dev/null || true' EXIT
+make Release -j"$(sysctl -n hw.ncpu)" MAC_OS_SDK_ROOT="$SDK" > build.log 2>&1 || {
+  echo; grep -vE '^(c\+\+|cc|clang|New|Old:?) |ld: warning' build.log | grep -E "error|Undefined|duplicate symbol|ld:|\*\*\*" | cut -c1-300 | tail -20; false; }
 codesign --force --deep --sign - bin/LaserDeck.app
-defaults write cc.openFrameworks.LaserDeck NSAppSleepDisabled -bool YES     # keep output steady when the window is hidden
+[ -n "${CI:-}" ] || defaults write cc.openFrameworks.LaserDeck NSAppSleepDisabled -bool YES     # keep output steady when the window is hidden
 trap - ERR; kill $TICK 2>/dev/null || true
 echo; echo "Done: $HERE/bin/LaserDeck.app"
-open bin/LaserDeck.app
+[ -n "${CI:-}" ] || open bin/LaserDeck.app

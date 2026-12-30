@@ -11,6 +11,23 @@ Live laser control for four Ether Dream projectors, an original Akai APC40 and a
 - The original APC40 on USB. It draws a lot of power, so use its own power supply
 - The Pi and all four Ether Dreams wired to the same router or network switch. Use the Pi's Ethernet port, not Wi-Fi. A small router is the easy choice because it gives every box an address
 
+## Ready-made downloads
+
+GitHub builds LaserDeck after every push. Get a tagged version from the **Releases** page, or the newest build from the **Actions** tab (open the latest *Build* run and scroll to Artifacts; you need to be signed in).
+
+| Computer | File | To start it |
+|---|---|---|
+| Raspberry Pi 4 or 5 | `raspberry-pi-4-5-bookworm` or `-trixie`, to match your Raspberry Pi OS (`cat /etc/os-release` shows which) | Unpack it, run `bash install-pi.sh` in its folder, then restart the Pi once. Nothing is compiled |
+| Mac with Intel | `mac-intel` | See below |
+| Mac with Apple Silicon | `mac-apple-silicon` | See below |
+| Windows, 64-bit | `windows-x64` | Unzip it and open `LaserDeck.exe`. If SmartScreen appears: More info, Run anyway. Allow it through the firewall, or it cannot find the Ether Dreams |
+
+The Mac app is not signed by Apple, so macOS blocks it at first. Unzip it, then in Terminal run `xattr -dr com.apple.quarantine` followed by the folder's path, and open the app. Keep the `data` folder next to the app: your clips and zones are saved there.
+
+To publish a version: `git tag v1.0 && git push origin v1.0`.
+
+To build it yourself, use `build-mac.command` on a Mac, `build-windows.sh` on Windows (in MSYS2), or the steps below on a Pi.
+
 ## Install
 
 1. Copy `LaserDeck.zip` to the Pi and unzip it somewhere without spaces in the path.

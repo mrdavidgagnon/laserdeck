@@ -1,0 +1,127 @@
+# Builds LaserDeck for every computer it runs on. Each run keeps its downloads for 30 days.
+# Pushing a tag such as v1.0 also puts them on the Releases page.
+name: Build
+
+on:
+  push:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          for t in test_core test_ilda; do g++ -std=c++17 -O2 tests/$t.cpp -o $t -pthread && ./$t; done
+
+  mac:
+    name: Mac (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mac-intel, os: macos-15-intel, arch: x86_64 }
+          - { name: mac-apple-silicon, os: macos-15, arch: arm64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: openFrameworks
+          key: ${{ matrix.name }}-${{ hashFiles('build-mac.command') }}
+      - run: bash build-mac.command
+      - if: failure()
+        run: bash scripts/show-errors.sh
+      - run: lipo -archs bin/LaserDeck.app/Contents/MacOS/LaserDeck | grep -x ${{ matrix.arch }}
+      - run: bash scripts/package.sh ${{ matrix.name }}
+      - run: bash scripts/smoke-test.sh dist/LaserDeck-${{ matrix.name }}
+      - run: rm -rf openFrameworks/{.git,examples,docs,libs/download}      # keeps the cache small
+      - uses: actions/upload-artifact@v7
+        with: { path: dist/*.zip, archive: false, if-no-files-found: error, retention-days: 30 }
+
+  # One build runs on both the Pi 4 and the Pi 5. Libraries differ between Raspberry Pi OS releases, so there is one per release.
+  pi:
+    name: Raspberry Pi 4 and 5 (${{ matrix.release }})
+    runs-on: ubuntu-24.04-arm
+    container: debian:${{ matrix.release }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [bookworm, trixie]
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      NAME: raspberry-pi-4-5-${{ matrix.release }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: apt-get update -qq && apt-get install -y --no-install-recommends git ca-certificates zstd xvfb xauth libgl1-mesa-dri
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: openFrameworks
+          key: ${{ env.NAME }}-${{ hashFiles('install-pi.sh') }}
+      - run: bash install-pi.sh
+      - if: failure()
+        run: bash scripts/show-errors.sh
+      - run: bash scripts/package.sh $NAME
+      - run: xvfb-run -a -s "-screen 0 1920x1080x24" bash scripts/smoke-test.sh dist/LaserDeck-$NAME
+      - run: rm -rf openFrameworks/{.git,examples,docs,libs/download}
+      - uses: actions/upload-artifact@v7
+        with: { path: dist/*.tar.gz, archive: false, if-no-files-found: error, retention-days: 30 }
+
+  windows:
+    name: Windows (64-bit)
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - run: git config --global core.autocrlf false
+        shell: bash
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with: { msystem: UCRT64, update: true, install: git unzip make mingw-w64-ucrt-x86_64-mesa }
+      - uses: actions/cache@v6
+        with:
+          path: openFrameworks
+          key: windows-x64-${{ hashFiles('build-windows.sh') }}
+      - run: bash build-windows.sh
+      - if: failure()
+        run: bash scripts/show-errors.sh
+      - run: bash scripts/package.sh windows-x64
+      # The build machine has no graphics card, so the launch test borrows a software one.
+      - run: |
+          D="/ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll"
+          EXTRA_DLLS="$D $(ldd $D | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | tr '\n' ' ')" bash scripts/smoke-test.sh dist/LaserDeck-windows-x64
+      - run: rm -rf openFrameworks/{.git,examples,docs,libs/download}
+      - uses: actions/upload-artifact@v7
+        with: { path: dist/*.zip, archive: false, if-no-files-found: error, retention-days: 30 }
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, mac, pi, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" files/* --title "LaserDeck $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -6,6 +6,8 @@
 # Build output
 /obj/
 /build.log
+/dist/
+/start-laserdeck.sh
 /bin/*
 !/bin/data/
 
