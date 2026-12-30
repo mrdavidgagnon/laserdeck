@@ -16,4 +16,11 @@ if grep -q 'NSGL: Failed to find a suitable pixel format' "$T/out.txt"; then    
 fi
 L="exit $CODE: $(grep -v 'Adding another parameter' "$T/out.txt" | tail -15 | cut -c1-300)"; echo "$L"
 [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=Launch test::${L//$'\n'/%0A}"
+if command -v cygpath > /dev/null && command -v gdb > /dev/null; then      # Windows: find out where it stopped
+  timeout 100 gdb -batch -ex 'set breakpoint pending on' -ex 'set pagination off' -ex 'break ExitProcess' -ex run -ex 'info threads' -ex 'bt 25' --args "$EXE" --script "$S" > "$T/gdb.txt" 2>&1
+  G="$(grep -vE 'Adding another parameter|^\[New Thread|^\[Thread|^warning' "$T/gdb.txt" | tail -45 | cut -c1-200)"; echo "$G"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=Debugger::${G//$'\n'/%0A}"
+  printf '%s\n' '0 noui 1' '7 stat' '8 quit' > "$T/steps.txt"; CODE=0; timeout 60 "$EXE" --script "$S" > "$T/out2.txt" 2>&1 || CODE=$?
+  echo "::error title=Without drawing::exit $CODE $(grep '^STAT' "$T/out2.txt" | cut -c1-200)"
+fi
 exit 1
