@@ -128,7 +128,11 @@ jobs:
       # The build machine has no graphics card, so the launch test borrows a software one.
       - run: |
           D="/ucrt64/bin/opengl32.dll /ucrt64/bin/libgallium_wgl.dll"
-          EXTRA_DLLS="$D $(ldd $D | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | tr '\n' ' ')" bash scripts/smoke-test.sh dist/LaserDeck-windows-x64
+          export EXTRA_DLLS="$D $(ldd $D | awk '$3 ~ /^\/ucrt64\// {print $3}' | sort -u | tr '\n' ' ')"
+          for G in llvmpipe softpipe; do
+            if GALLIUM_DRIVER=$G bash scripts/smoke-test.sh dist/LaserDeck-windows-x64; then echo "::notice title=Launch test::passed with $G"; exit 0; fi
+          done
+          exit 1
       - uses: actions/upload-artifact@v7
         with: { path: dist/*.zip, archive: false, if-no-files-found: error, retention-days: 30 }
 
