@@ -22,6 +22,8 @@ if [ ! -f openFrameworks/addons/ofxLaser/.done ]; then
   rm -rf openFrameworks/addons/ofxLaser; mkdir -p openFrameworks/addons/ofxLaser; cd openFrameworks/addons/ofxLaser
   git init -q; git remote add origin https://github.com/sebleedelisle/ofxLaser.git
   git fetch -q --depth 1 origin "$OFX"; git checkout -q FETCH_HEAD; git submodule update -q --init --recursive --depth 1
+  # Windows limits a command to 32767 characters, and every folder here adds to the compile command. These are not used.
+  rm -rf libs/libera-laser/libs/helios_dac/{firmware,hardware,utility,media}
   touch .done; cd "$HERE"
 fi
 if [ ! -f openFrameworks/.libs-done ]; then
